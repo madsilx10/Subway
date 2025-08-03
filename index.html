@@ -1,0 +1,734 @@
+        // Collision detection
+        function checkCollision(rect1, rect2) {
+            return rect1.x < rect2.x + rect2.width &&
+                   rect1.x + rect1.width > rect2.x &&
+                   rect1.y < rect2.y + rect2.height &&
+                   rect1.y + rect1.height > rect2.y;
+        }
+        
+        // Update game objects
+        function updatePlayer() {
+            // Apply gravity
+            if (!player.grounded) {
+                player.velY += 0.8;
+            }
+            
+            player.y += player.velY;
+            
+            // Check ground collision
+            if (player.y >= canvas.height - 100) {
+                player.y = canvas.height - 100;
+                player.velY = 0;
+                player.jumping = false;
+                player.grounded = true;
+            }
+        }
+        
+        function updateObstacles() {
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                obstacles[i].y += gameSpeed;
+                
+                // Remove obstacles that are off screen
+                if (obstacles[i].y > canvas.height) {
+                    obstacles.splice(i, 1);
+                    continue;
+                }
+                
+                // Check collision with player
+                if (checkCollision(player, obstacles[i])) {
+                    gameOver();
+                    return;
+                }
+            }
+        }
+        
+        function updateCoins() {
+            for (let i = coinItems.length - 1; i >= 0; i--) {
+                coinItems[i].y += gameSpeed;
+                
+                // Remove coins that are off screen
+                if (coinItems[i].y > canvas.height) {
+                    coinItems.splice(i, 1);
+                    continue;
+                }
+                
+                // Check collision with player
+                if (!coinItems[i].collected && checkCollision(player, coinItems[i])) {
+                    coinItems[i].collected = true;
+                    coins++;
+                    score += 10;
+                    
+                    // Create particle effect
+                    for (let j = 0; j < 15; j++) {
+                        createParticle(codeBoxes[i].x + 25, codeBoxes[i].y + 25, '#00FFFF');
+                    }
+                    
+                    codeBoxes.splice(i, 1);
+                    
+                    // Check if player collected all 8 codes
+                    if (collectedCodes >= 8) {
+                        // Player wins!
+                        alert('Congratulations! You collected all 8 codes: ' + collectedLetters.join(''));
+                        restartGame();
+                        return;
+                    }
+                }
+            }
+        }
+        
+        function updateParticles() {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.velX;
+                p.y += p.velY;
+                p.life -= p.decay;
+                
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+        }
+        
+        // Render functions
+        function drawBackground() {
+            // Gradient background
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#001122');
+            gradient.addColorStop(1, '#002233');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Neon grid lines
+            ctx.strokeStyle = '#00FFFF';
+            ctx.lineWidth = 2;
+            ctx.globalAlpha = 0.3;
+            
+            // Vertical lines (lanes)
+            const laneWidth = canvas.width / 3;
+            for (let i = 1; i < 3; i++) {
+                ctx.beginPath();
+                ctx.moveTo(i * laneWidth, 0);
+                ctx.lineTo(i * laneWidth, canvas.height);
+                ctx.stroke();
+            }
+            
+            // Horizontal lines (moving)
+            for (let i = 0; i < 10; i++) {
+                const y = (i * 80 + (Date.now() * 0.1) % 80) % canvas.height;
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+            }
+            
+            ctx.globalAlpha = 1;
+        }
+        
+        function drawPlayer() {
+            // Player glow effect
+            ctx.shadowColor = '#00FFFF';
+            ctx.shadowBlur = 20;
+            
+            // Player body
+            ctx.fillStyle = '#00FFFF';
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+            
+            // Player details
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(player.x + 15, player.y + 10, 20, 10);
+            ctx.fillRect(player.x + 20, player.y + 25, 10, 15);
+            
+            ctx.shadowBlur = 0;
+        }
+        
+        function drawObstacles() {
+            obstacles.forEach(obstacle => {
+                ctx.shadowColor = '#FF0066';
+                ctx.shadowBlur = 15;
+                
+                // Laser barrier
+                ctx.fillStyle = '#FF0066';
+                ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+                
+                // Energy effect
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(obstacle.x + 10, obstacle.y + 20, obstacle.width - 20, 10);
+                
+                ctx.shadowBlur = 0;
+            });
+        }
+        
+        function drawCoins() {
+            coinItems.forEach(coin => {
+                if (!coin.collected) {
+                    ctx.shadowColor = '#FFD700';
+                    ctx.shadowBlur = 10;
+                    
+                    // Draw the diamond coin (your logo style)
+                    ctx.fillStyle = '#87CEEB';
+                    ctx.beginPath();
+                    ctx.moveTo(coin.x + coin.width/2, coin.y);
+                    ctx.lineTo(coin.x + coin.width, coin.y + coin.height/2);
+                    ctx.lineTo(coin.x + coin.width/2, coin.y + coin.height);
+                    ctx.lineTo(coin.x, coin.y + coin.height/2);
+                    ctx.closePath();
+                    ctx.fill();
+                    
+                    // Border
+                    ctx.strokeStyle = '#000';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    
+                    // Face (eyes)
+                    ctx.fillStyle = '#000';
+                    ctx.fillRect(coin.x + 12, coin.y + 15, 4, 4);
+                    ctx.fillRect(coin.x + 24, coin.y + 15, 4, 4);
+                    
+                    // Smile
+                    ctx.beginPath();
+                    ctx.arc(coin.x + coin.width/2, coin.y + 22, 8, 0, Math.PI);
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    
+                    ctx.shadowBlur = 0;
+                }
+            });
+        }
+        
+        function drawCodeBoxes() {
+            codeBoxes.forEach(box => {
+                if (!box.collected) {
+                    ctx.shadowColor = '#00FF00';
+                    ctx.shadowBlur = 15;
+                    
+                    // Box body
+                    ctx.fillStyle = '#00FF00';
+                    ctx.fillRect(box.x, box.y, box.width, box.height);
+                    
+                    // Box details
+                    ctx.fillStyle = '#004400';
+                    ctx.fillRect(box.x + 5, box.y + 5, box.width - 10, box.height - 10);
+                    
+                    // Letter code
+                    ctx.fillStyle = '#00FF00';
+                    ctx.font = 'bold 20px Courier New';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(box.letter, box.x + box.width/2, box.y + box.height/2 + 7);
+                    
+                    ctx.shadowBlur = 0;
+                }
+            });
+        }
+        
+        function drawParticles() {
+            particles.forEach(p => {
+                ctx.globalAlpha = p.life;
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = 5;
+                ctx.fillStyle = p.color;
+                ctx.fillRect(p.x, p.y, p.size, p.size);
+                ctx.shadowBlur = 0;
+            });
+            ctx.globalAlpha = 1;
+        }
+        
+        // Game loop
+        let lastSpawnTime = 0;
+        let lastCoinSpawn = 0;
+        let lastBoxSpawn = 0;
+        
+        function gameLoop() {
+            if (!gameRunning) return;
+            
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw everything
+            drawBackground();
+            drawPlayer();
+            drawObstacles();
+            drawCoins();
+            drawCodeBoxes();
+            drawParticles();
+            
+            // Update game objects
+            updatePlayer();
+            updateObstacles();
+            updateCoins();
+            updateCodeBoxes();
+            updateParticles();
+            
+            // Spawn objects
+            const currentTime = Date.now();
+            
+            // Spawn obstacles
+            if (currentTime - lastSpawnTime > 2000) {
+                spawnObstacle();
+                lastSpawnTime = currentTime;
+            }
+            
+            // Spawn coins
+            if (currentTime - lastCoinSpawn > 1500) {
+                spawnCoin();
+                lastCoinSpawn = currentTime;
+            }
+            
+            // Spawn code boxes
+            if (currentTime - lastBoxSpawn > 3000) {
+                spawnCodeBox();
+                lastBoxSpawn = currentTime;
+            }
+            
+            // Update score
+            score += 1;
+            
+            // Update UI
+            document.getElementById('score').textContent = score;
+            document.getElementById('coins').textContent = coins;
+            document.getElementById('codes').textContent = collectedCodes;
+            document.getElementById('letters').textContent = collectedLetters.join('');
+            
+            requestAnimationFrame(gameLoop);
+        }
+        
+        function gameOver() {
+            gameRunning = false;
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('finalCodes').textContent = collectedCodes;
+            document.getElementById('gameOver').style.display = 'block';
+        }
+        
+        function restartGame() {
+            gameRunning = true;
+            score = 0;
+            coins = 0;
+            collectedCodes = 0;
+            collectedLetters = [];
+            
+            // Reset player
+            player.x = canvas.width / 2 - 25;
+            player.y = canvas.height - 100;
+            player.velY = 0;
+            player.jumping = false;
+            player.grounded = true;
+            player.lane = 1;
+            
+            // Clear arrays
+            obstacles = [];
+            coinItems = [];
+            codeBoxes = [];
+            particles = [];
+            
+            document.getElementById('gameOver').style.display = 'none';
+            gameLoop();
+        }
+        
+        // Event listeners
+        document.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+            
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                movePlayer('left');
+            } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                movePlayer('right');
+            } else if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+                e.preventDefault();
+                jump();
+            }
+        });
+        
+        document.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+        
+        // Mobile controls
+        document.getElementById('leftBtn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            movePlayer('left');
+        });
+        
+        document.getElementById('rightBtn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            movePlayer('right');
+        });
+        
+        document.getElementById('jumpBtn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            jump();
+        });
+        
+        // Touch controls for mobile
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const touch = e.touches[0];
+            touchStartX = touch.clientX;
+            touchStartY = touch.clientY;
+        });
+        
+        canvas.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            const touch = e.changedTouches[0];
+            const deltaX = touch.clientX - touchStartX;
+            const deltaY = touch.clientY - touchStartY;
+            
+            if (Math.abs(deltaY) > Math.abs(deltaX) && deltaY < -30) {
+                jump();
+            } else if (Math.abs(deltaX) > 30) {
+                if (deltaX > 0) {
+                    movePlayer('right');
+                } else {
+                    movePlayer('left');
+                }
+            }
+        });
+        
+        // Prevent scrolling on mobile
+        document.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+        }, { passive: false });
+        
+        // Start the game
+        gameLoop();
+    </script>
+</body>
+</html>
+                    for (let j = 0; j < 10; j++) {
+                        createParticle(coinItems[i].x + 20, coinItems[i].y + 20, '#FFD700');
+                    }
+                    
+                    coinItems.splice(i, 1);
+                }
+            }
+        }
+        
+        function updateCodeBoxes() {
+            for (let i = codeBoxes.length - 1; i >= 0; i--) {
+                codeBoxes[i].y += gameSpeed;
+                
+                // Remove boxes that are off screen
+                if (codeBoxes[i].y > canvas.height) {
+                    codeBoxes.splice(i, 1);
+                    continue;
+                }
+                
+                // Check collision with player
+                if (!codeBoxes[i].collected && checkCollision(player, codeBoxes[i])) {
+                    codeBoxes[i].collected = true;
+                    collectedCodes++;
+                    collectedLetters.push(codeBoxes[i].letter);
+                    score += 50;
+                    
+                    // Create particle effect
+                <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Cyber Garden Runner</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #0a0a2a, #1a1a4a);
+            font-family: 'Courier New', monospace;
+            overflow: hidden;
+            user-select: none;
+        }
+        
+        #gameCanvas {
+            display: block;
+            margin: 0 auto;
+            border: 2px solid #00ffff;
+            box-shadow: 0 0 20px #00ffff;
+            background: linear-gradient(180deg, #001122, #002233);
+        }
+        
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #00ffff;
+            font-size: 18px;
+            text-shadow: 0 0 10px #00ffff;
+            z-index: 10;
+        }
+        
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            text-align: center;
+            color: #00ffff;
+            font-size: 14px;
+            text-shadow: 0 0 5px #00ffff;
+        }
+        
+        .neon-text {
+            color: #00ffff;
+            text-shadow: 
+                0 0 5px #00ffff,
+                0 0 10px #00ffff,
+                0 0 15px #00ffff;
+        }
+        
+        #gameOver {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 30px;
+            border: 2px solid #00ffff;
+            border-radius: 10px;
+            color: #00ffff;
+            text-align: center;
+            display: none;
+            box-shadow: 0 0 30px #00ffff;
+        }
+        
+        button {
+            background: transparent;
+            border: 2px solid #00ffff;
+            color: #00ffff;
+            padding: 10px 20px;
+            margin: 10px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+        
+        button:hover {
+            background: #00ffff;
+            color: #000;
+            box-shadow: 0 0 15px #00ffff;
+        }
+        
+        #mobileControls {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 120px;
+            display: none;
+            z-index: 20;
+        }
+        
+        .mobile-btn {
+            position: absolute;
+            border: 2px solid #00ffff;
+            background: rgba(0, 255, 255, 0.2);
+            color: #00ffff;
+            font-size: 24px;
+            cursor: pointer;
+            user-select: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+        
+        #leftBtn {
+            left: 20px;
+            bottom: 20px;
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+        }
+        
+        #rightBtn {
+            right: 20px;
+            bottom: 20px;
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+        }
+        
+        #jumpBtn {
+            left: 50%;
+            transform: translateX(-50%);
+            bottom: 20px;
+            width: 100px;
+            height: 80px;
+            border-radius: 10px;
+        }
+        
+        @media (max-width: 768px) {
+            #mobileControls {
+                display: block;
+            }
+            #controls {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+    
+    <div id="ui">
+        <div class="neon-text">Score: <span id="score">0</span></div>
+        <div class="neon-text">Coins: <span id="coins">0</span></div>
+        <div class="neon-text">Codes: <span id="codes">0</span>/8</div>
+        <div class="neon-text">Letters: <span id="letters"></span></div>
+    </div>
+    
+    <div id="controls">
+        <div class="neon-text">PC: ← → Arrow Keys to Move | Spacebar to Jump</div>
+        <div class="neon-text">Mobile: Use Touch Controls Below</div>
+    </div>
+    
+    <div id="gameOver">
+        <h2 class="neon-text">Game Over!</h2>
+        <p>Final Score: <span id="finalScore">0</span></p>
+        <p>Codes Collected: <span id="finalCodes">0</span>/8</p>
+        <button onclick="restartGame()">Play Again</button>
+    </div>
+    
+    <div id="mobileControls">
+        <div class="mobile-btn" id="leftBtn">←</div>
+        <div class="mobile-btn" id="rightBtn">→</div>
+        <div class="mobile-btn" id="jumpBtn">↑</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Canvas setup
+        function resizeCanvas() {
+            const maxWidth = window.innerWidth - 40;
+            const maxHeight = window.innerHeight - 160;
+            const aspectRatio = 16/9;
+            
+            if (maxWidth / aspectRatio <= maxHeight) {
+                canvas.width = maxWidth;
+                canvas.height = maxWidth / aspectRatio;
+            } else {
+                canvas.width = maxHeight * aspectRatio;
+                canvas.height = maxHeight;
+            }
+        }
+        
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+        
+        // Game variables
+        let gameRunning = true;
+        let score = 0;
+        let coins = 0;
+        let collectedCodes = 0;
+        let collectedLetters = [];
+        let gameSpeed = 2;
+        
+        // Player
+        const player = {
+            x: canvas.width / 2 - 25,
+            y: canvas.height - 100,
+            width: 50,
+            height: 50,
+            velY: 0,
+            jumping: false,
+            grounded: true,
+            lane: 1 // 0=left, 1=center, 2=right
+        };
+        
+        // Game objects
+        let obstacles = [];
+        let coinItems = [];
+        let codeBoxes = [];
+        let particles = [];
+        
+        // Available letter codes to collect
+        const availableCodes = ['C', 'Y', 'B', 'E', 'R', 'G', 'A', 'M', 'E', 'S'];
+        
+        // Input handling
+        const keys = {};
+        let touchStartX = 0;
+        let touchStartY = 0;
+        
+        // Game functions
+        function getRandomLane() {
+            return Math.floor(Math.random() * 3);
+        }
+        
+        function getLaneX(lane) {
+            const laneWidth = canvas.width / 3;
+            return lane * laneWidth + laneWidth / 2;
+        }
+        
+        function movePlayer(direction) {
+            if (direction === 'left' && player.lane > 0) {
+                player.lane--;
+                player.x = getLaneX(player.lane) - player.width / 2;
+            } else if (direction === 'right' && player.lane < 2) {
+                player.lane++;
+                player.x = getLaneX(player.lane) - player.width / 2;
+            }
+        }
+        
+        function jump() {
+            if (player.grounded) {
+                player.velY = -15;
+                player.jumping = true;
+                player.grounded = false;
+            }
+        }
+        
+        function spawnObstacle() {
+            const lane = getRandomLane();
+            obstacles.push({
+                x: getLaneX(lane) - 25,
+                y: -50,
+                width: 50,
+                height: 50,
+                lane: lane,
+                type: 'laser'
+            });
+        }
+        
+        function spawnCoin() {
+            const lane = getRandomLane();
+            coinItems.push({
+                x: getLaneX(lane) - 20,
+                y: -40,
+                width: 40,
+                height: 40,
+                lane: lane,
+                collected: false
+            });
+        }
+        
+        function spawnCodeBox() {
+            const lane = getRandomLane();
+            const randomLetter = availableCodes[Math.floor(Math.random() * availableCodes.length)];
+            codeBoxes.push({
+                x: getLaneX(lane) - 25,
+                y: -50,
+                width: 50,
+                height: 50,
+                lane: lane,
+                letter: randomLetter,
+                collected: false
+            });
+        }
+        
+        function createParticle(x, y, color) {
+            particles.push({
+                x: x,
+                y: y,
+                velX: (Math.random() - 0.5) * 10,
+                velY: (Math.random() - 0.5) * 10,
+                size: Math.random() * 6 + 2,
+                color: color,
+                life: 1.0,
+                decay: 0.02
+            });
+        }
+        
+        // Coin image (your uploaded logo)
+        const coinImg = new Image();
+        coinImg.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAfQAAAH0CAYAAADL1t+KAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAgAElEQVR4nO3dC5yNVfvH8d++z973M/cZZhgzxhhjzBjGPWOMO3JLuaQklZJbSVGRJCkpRSnknkvuuZ9z5j7nfs/5zIzf2k/nvKJkZmb2b+/93q/Xa17vzE61fNea9axa673X6+9f8L8uQ4cOXf7yyy+fceutt14aOHDgxUcfffTCnDlzTi9atOjYihUrflu3bl2edevW5a1du/aPb7/99sKyZctOzZ07985nn3220lNPPXVx0KBBFzp16nRJXOIyhUJh9OlL7v8nWc7/K6lLXOaZZ565+OCDD17o379/gZ5p9+7dL/To0ePCnXfeefGpp566+NJLL9138Pzzz58677zzzpw9e/bJU6dOvbhlOZFxUgY6PfT/3GrWrHlp+fLlx+QL6sKzzz57yb1+7vrGq09ccvvAY489dvGhhx668PDDDxf8+7+Q1WjRosWlM2fO5Omh6lH9w4cP3z98+PDLL7/88pV3333X/c34LbfccqlHjx45K1aseOjjjz9O/uOPP/IkjD95/Pjx7V26dDnatGnTv1/+X7+ef/75k9KVP9xxxx35em4p07FTp055nTt3znvooYcuvvLKK1fef//9k9JNP7R8+fJD7dp1O6RHo0f1X3BgwIABBfqo/j3T7t27X3jqqacuvPDCC+fmzJmTq/vyyc8//7z7nXfOyPdbj8b7q1//9a9/3aN3qEf2LwgdKC21a9e+/NFHH+X3799fX59+7733zuh/43GhUChiO3funCt5Pc2Gu37//fevys9e+t+49dZbL7/88st599xzT/5jjz2Wp4dzTsqwd+/eLb1796atWrU6KmWWe/z48f2tWrXKlzJQfkM65JyTj/L69euX16dPnzy5/7z86k6d6Ze7u+7upnzcr5BydXd31dfO/6cOHZJz3Cfcv+Xevvs31N2/6+6vu3/P/bv6fqsukX1dXB6qVat2We70SsL5uHv37ue6dOlyXkJYz+acnMclfdm9e7f8wnCvs+t61OyXX375dPPmzfOlG3+5YcOGuXKNX/7qqysJ7g4dOpz77bffPrr//vuf0yP895w2ffTRRxdkNeLwvHnz7u3Vq9cZu9/8z9XJfSdN96SuTyFxEOhAWZDwlX3JA6dPnz5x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
